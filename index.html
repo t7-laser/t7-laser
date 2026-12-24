@@ -39,15 +39,30 @@ th{background:var(--blau);color:#fff}
 th,td{text-align:left;padding:8px}
 tbody tr:nth-child(even){background:#ffe3ef}
 .mute{color:var(--mute);font-size:.85rem}
+.jet{display:block;width:min(420px,100%);margin:10px auto 0;animation:flug 3s ease-in-out infinite alternate}
+@keyframes flug{from{transform:translateY(-6px) rotate(-2deg)}to{transform:translateY(6px) rotate(2deg)}}
+@media(prefers-reduced-motion:reduce){.jet{animation:none}}
 </style>
 </head>
 <body>
 <main>
-<header><span class="eil">✈️ EILMELDUNG</span><h1 id="schlagzeile">T7-LASER im Visier</h1><p id="unterzeile"></p></header>
+<header><span class="eil">✈️ EILMELDUNG</span><h1 id="schlagzeile">T7-LASER im Visier</h1><p id="unterzeile"></p><svg class="jet" viewBox="0 0 420 190" role="img" aria-label="Comic-Zeichnung eines Privatjets">
+<g fill="#fff" opacity=".85"><circle cx="330" cy="150" r="14"/><circle cx="358" cy="156" r="19"/><circle cx="394" cy="148" r="24"/></g>
+<g stroke="#15101f" stroke-width="5" stroke-linejoin="round">
+<path d="M300 92L348 22h34l-22 74z" fill="#1746ff"/><path d="M326 25h80l-10 16h-78z" fill="#ffe100"/>
+<path d="M22 112C40 82 80 70 130 70h180c42 0 62 14 76 30-30 22-60 28-110 28H100c-48 0-78-4-78-16z" fill="#fff"/>
+<path d="M170 112l70 66h42l-30-66z" fill="#1746ff"/>
+<rect x="262" y="80" width="82" height="30" rx="15" fill="#ffe100"/>
+<path d="M52 94c10-12 24-17 42-19l-4 22z" fill="#7fd4ff"/>
+<g fill="#7fd4ff"><circle cx="130" cy="93" r="9"/><circle cx="164" cy="93" r="9"/><circle cx="198" cy="93" r="9"/><circle cx="232" cy="93" r="9"/></g></g>
+<path d="M48 115q16 12 36 3" fill="none" stroke="#15101f" stroke-width="4" stroke-linecap="round"/>
+<text x="90" y="128" font-family="Impact,Arial Black,sans-serif" font-size="17" fill="#ff1f7a">T7-LASER</text></svg></header>
 <div class="mute" id="zeitraum" style="margin-top:16px">Lade Daten …</div>
 <h2>Die nackten Zahlen</h2><div class="grid" id="zahlen"></div>
 <h2>Hier düst der Jet herum</h2><div id="map"></div><p id="info">👆 Tippe auf eine Linie für Details.</p>
 <h2>🔥 Der CO₂-Hammer</h2><div class="grid" id="oeko"></div>
+<h2>🛁 Mal anders gerechnet</h2><div class="grid" id="spass"></div>
+<p class="mute">Grobe Annahmen: 1 Liter Kerosin ≈ 2,5 kg CO₂, Badewanne 150 Liter, eine Buche bindet rund 12,5 kg CO₂ im Jahr, zu Fuß 5 km/h.</p>
 <h2>🤯 Unglaublich, aber wahr</h2><ul id="facts"></ul>
 <h2>🏆 Die Lieblingsziele</h2><div id="ziele"></div>
 <h2>📋 Jeder einzelne Flug</h2>
@@ -83,6 +98,10 @@ function zeige(daten) {
 
   $("schlagzeile").textContent = n(t) + " Tonnen CO₂ in " + tage.length + " Tagen!";
   $("unterzeile").textContent = f.length + " Flüge, " + n(km) + " Kilometer: Das hat der Jet T7-LASER in die Luft geblasen.";
+  karte("spass", "🛁 " + n(t * 1000 / 2.5 / 150), "Badewannen voll Kerosin");
+  karte("spass", "🌳 " + n(t * 1000 / 12.5), "Buchen müssten ein Jahr lang schuften, um das CO₂ zu binden");
+  karte("spass", "🚶 " + n(km / 5 / 24) + " Tage", "wärst du zu Fuß unterwegs, ohne Schlaf und quer übers Meer");
+  karte("spass", "🛋️ " + n((tage.length * 24 - min / 60) / (tage.length * 24) * 100) + " %", "der Zeit hat der Jet Pause gemacht (oder wurde nicht empfangen)");
   const orte = {}, strecken = {};
   f.forEach(x => {
     [x.von, x.nach].forEach(o => { if (o) { orte[o.code] ??= {...o, anzahl:0}; orte[o.code].anzahl++; } });
