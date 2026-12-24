@@ -1,0 +1,31 @@
+name: Tagesauswertung
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: auswertung
+jobs:
+  auswerten:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 auswertung.py
+      - run: |
+          git config user.name "tracker"
+          git config user.email "tracker@users.noreply.github.com"
+          git add roh.json fluege.json
+          git diff --cached --quiet || (git commit -m "Daten aktualisiert" && git push)
+      - run: mkdir -p _site && cp index.html karte.js fluege.json _site/
+      - uses: actions/upload-pages-artifact@v3
+      - id: seite
+        uses: actions/deploy-pages@v4
