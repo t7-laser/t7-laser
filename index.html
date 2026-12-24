@@ -63,6 +63,8 @@ tbody tr:nth-child(even){background:#ffe3ef}
 <h2>🔥 Der CO₂-Hammer</h2><div class="grid" id="oeko"></div>
 <h2>🛁 Mal anders gerechnet</h2><div class="grid" id="spass"></div>
 <p class="mute">Grobe Annahmen: 1 Liter Kerosin ≈ 2,5 kg CO₂, Badewanne 150 Liter, eine Buche bindet rund 12,5 kg CO₂ im Jahr, zu Fuß 5 km/h.</p>
+<h2>🔦 Die Faser-Währung</h2><div class="grid" id="faser"></div>
+<p class="mute">Reiner Größenvergleich mit der Lasersonde ELVeS Radial von biolitec, keine Aussage darüber, wem das Flugzeug gehört oder wer es nutzt. Länge: 2,5 m je Faser (<a href="https://www.biolitec.com/fileadmin/user_upload/Leaflet_ELVeS_Radial_pro_F.pdf">Datenblatt 2ring Pro</a>). Faserpreis: angenommen 180 €, abgeleitet von <a href="https://vemerix.com/blog/1470nm-endovenous-laser-system-price-total-cost-guide">allgemeinen Marktpreisen für Radialfasern (120 bis 300 US-Dollar)</a>, nicht der Preis von biolitec. Flugkosten: <a href="https://blog.blade.com/private-jet-charter-europe-prices">Charterpreis 3.500 bis 5.000 € je Stunde</a>, gerechnet mit 4.250 €, ohne Gebühren und Steuern. Verkaufte Fasern bringen Umsatz, nicht Gewinn. LipoLas im Gesicht (Laserlipolyse): 400 € je Sitzung angenommen, Mitte der <a href="https://www.mybody.de/laserlipolyse.html">allgemein für Laserlipolyse genannten 200 bis 600 €</a>.</p>
 <h2>🤯 Unglaublich, aber wahr</h2><ul id="facts"></ul>
 <h2>🏆 Die Lieblingsziele</h2><div id="ziele"></div>
 <h2>📋 Jeder einzelne Flug</h2>
@@ -102,6 +104,12 @@ function zeige(daten) {
   karte("spass", "🌳 " + n(t * 1000 / 12.5), "Buchen müssten ein Jahr lang schuften, um das CO₂ zu binden");
   karte("spass", "🚶 " + n(km / 5 / 24) + " Tage", "wärst du zu Fuß unterwegs, ohne Schlaf und quer übers Meer");
   karte("spass", "🛋️ " + n((tage.length * 24 - min / 60) / (tage.length * 24) * 100) + " %", "der Zeit hat der Jet Pause gemacht (oder wurde nicht empfangen)");
+  const kosten = min / 60 * 4250;
+  karte("faser", "📏 " + n(km * 1000 / 2.5), "Fasern hintereinander ergeben die geflogene Strecke");
+  karte("faser", "💶 " + n(Math.round(kosten / 1000) * 1000) + " €", "hätten die Flüge als Charter ungefähr gekostet");
+  karte("faser", "🛒 " + n(Math.ceil(kosten / 180)), "Fasern müsste man dafür verkaufen");
+  karte("faser", "🧵 " + n(Math.ceil(kosten / 180) * 2.5) + " m", "lang wären diese verkauften Fasern zusammen");
+  karte("faser", "💆 " + n(Math.floor(kosten / 400)), "LipoLas-Behandlungen im Gesicht wären für dasselbe Geld drin gewesen");
   const orte = {}, strecken = {};
   f.forEach(x => {
     [x.von, x.nach].forEach(o => { if (o) { orte[o.code] ??= {...o, anzahl:0}; orte[o.code].anzahl++; } });
