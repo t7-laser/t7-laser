@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T7-LASER Flugbilanz</title>
+<style>
+:root{--bg:#fff4d6;--card:#fff;--text:#15101f;--mute:#5b5470;--pink:#ff1f7a;--gelb:#ffe100;--blau:#1746ff;--gruen:#00b86b;--orange:#ff6a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:16px}
+header{background:var(--pink);color:#fff;border:4px solid var(--text);box-shadow:8px 8px 0 var(--text);padding:18px;transform:rotate(-.6deg)}
+.eil{display:inline-block;background:var(--gelb);color:var(--text);font-weight:900;padding:2px 10px}
+h1{font:900 clamp(2rem,7vw,4rem)/1.02 Impact,"Arial Black",system-ui,sans-serif;margin:10px 0;text-transform:uppercase}
+header p{margin:0;font-weight:700}
+h2{display:inline-block;background:var(--text);color:var(--gelb);padding:4px 14px;margin:34px 0 12px;font:900 1.4rem Impact,"Arial Black",system-ui,sans-serif;text-transform:uppercase;transform:rotate(-1deg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.card{background:var(--card);border:3px solid var(--text);box-shadow:5px 5px 0 var(--text);padding:14px;font-weight:600}
+.grid .card{color:#fff}
+.grid .card:nth-child(4n+1){background:var(--blau)}
+.grid .card:nth-child(4n+2){background:var(--pink)}
+.grid .card:nth-child(4n+3){background:var(--orange);color:var(--text)}
+.grid .card:nth-child(4n){background:var(--gruen);color:var(--text)}
+.card b{display:block;font:900 2.3rem/1.15 Impact,"Arial Black",system-ui,sans-serif}
+#map{position:relative;border:3px solid var(--text);box-shadow:5px 5px 0 var(--text);background:#7fd4ff}
+#map svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+.zoom{position:absolute;top:8px;left:8px;display:flex;gap:6px}
+.zoom button{font:900 1.1rem system-ui;min-width:36px;height:36px;border:3px solid var(--text);background:var(--gelb);color:var(--text);cursor:pointer}
+#info{font-weight:800;margin:10px 0 0}
+#facts{list-style:none;padding:0;display:grid;gap:12px}
+#facts li{background:var(--gelb);border:3px solid var(--text);padding:10px 14px;font-weight:700}
+#facts li:nth-child(even){background:#c9b8ff}
+.bar{display:grid;grid-template-columns:minmax(100px,220px) 1fr 50px;gap:8px;align-items:center;margin:8px 0;font-weight:700}
+.bar i{display:block;height:20px;background:var(--blau);border:2px solid var(--text)}
+.bar:nth-child(even) i{background:var(--pink)}
+.scroll{overflow-x:auto;background:#fff;border:3px solid var(--text)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{background:var(--blau);color:#fff}
+th,td{text-align:left;padding:8px}
+tbody tr:nth-child(even){background:#ffe3ef}
+.mute{color:var(--mute);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<header><span class="eil">✈️ EILMELDUNG</span><h1 id="schlagzeile">T7-LASER im Visier</h1><p id="unterzeile"></p></header>
+<div class="mute" id="zeitraum" style="margin-top:16px">Lade Daten …</div>
+<h2>Die nackten Zahlen</h2><div class="grid" id="zahlen"></div>
+<h2>Hier düst der Jet herum</h2><div id="map"></div><p id="info">👆 Tippe auf eine Linie für Details.</p>
+<h2>🔥 Der CO₂-Hammer</h2><div class="grid" id="oeko"></div>
+<h2>🤯 Unglaublich, aber wahr</h2><ul id="facts"></ul>
+<h2>🏆 Die Lieblingsziele</h2><div id="ziele"></div>
+<h2>📋 Jeder einzelne Flug</h2>
+<div class="scroll"><table><thead><tr><th>Datum</th><th>Start (dt. Zeit)</th><th>Von</th><th>Nach</th><th>Dauer</th><th>km</th><th>CO₂</th></tr></thead><tbody id="liste"></tbody></table></div>
+<p class="mute">So wird gerechnet: Positionsdaten von <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL), Flughäfen von OurAirports. Dauer = erster bis letzter empfangener Punkt, bei Funklücken daher eher zu niedrig. CO₂ = Flugstunden × 1,78 t (Phenom 300E, rund 183 US-Gallonen Kerosin je Stunde). Nur CO₂ aus der Verbrennung, ohne weitere Klimawirkungen in der Höhe. Die Werte gelten für das Flugzeug, nicht für einzelne Personen: Wer an Bord war, geht aus den Daten nicht hervor.</p>
+</main>
+<script src="karte.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const n = (x, d = 0) => x.toLocaleString("de-DE", {maximumFractionDigits:d});
+const tz = {timeZone:"Europe/Berlin"};
+const datum = t => new Date(t * 1000).toLocaleDateString("de-DE", {...tz, day:"2-digit", month:"2-digit", year:"numeric"});
+const uhr = t => new Date(t * 1000).toLocaleTimeString("de-DE", {...tz, hour:"2-digit", minute:"2-digit"});
+const stadt = o => o ? o.stadt : "unbekannt";
+function el(tag, text, parent) { const e = document.createElement(tag); e.textContent = text; parent.appendChild(e); return e; }
+function karte(box, wert, text) { const d = el("div", "", $(box)); d.className = "card"; el("b", wert, d); el("span", text, d); }
+
+function zeige(daten) {
+  const f = daten.fluege, summe = k => f.reduce((s, x) => s + x[k], 0);
+  const tage = daten.tage;
+  const iso = s => s.split("-").reverse().join(".");
+  $("zeitraum").textContent = "Ausgewertet: " + iso(tage[0]) + " bis " + iso(tage[tage.length - 1]) + " (" + tage.length + " Tage)";
+  if (!f.length) { el("p", "Im Zeitraum wurden keine Flüge empfangen.", $("zahlen")); return; }
+  const min = summe("minuten"), km = summe("km"), t = summe("co2_kg") / 1000;
+  karte("zahlen", n(f.length), "Flüge");
+  karte("zahlen", n(min / 60, 1) + " h", "in der Luft");
+  karte("zahlen", n(km) + " km", "Flugstrecke");
+  karte("zahlen", n(km / f.length) + " km", "im Schnitt pro Flug");
+  karte("oeko", n(t, 1) + " t", "CO₂ im Zeitraum");
+  karte("oeko", n(t / 10, 1) + " ×", "so viel wie der Jahres-Fußabdruck einer Person in Deutschland (rund 10 t)");
+  karte("oeko", n(t * 1000 / 0.17) + " km", "müsste ein Pkw für dieselbe Menge fahren (Annahme: 170 g/km)");
+  karte("oeko", n(t * 1000 / km, 1) + " kg", "CO₂ pro geflogenem Kilometer");
+
+  $("schlagzeile").textContent = n(t) + " Tonnen CO₂ in " + tage.length + " Tagen!";
+  $("unterzeile").textContent = f.length + " Flüge, " + n(km) + " Kilometer: Das hat der Jet T7-LASER in die Luft geblasen.";
+  const orte = {}, strecken = {};
+  f.forEach(x => {
+    [x.von, x.nach].forEach(o => { if (o) { orte[o.code] ??= {...o, anzahl:0}; orte[o.code].anzahl++; } });
+    if (x.von && x.nach) { const k = [x.von.stadt, x.nach.stadt].sort().join(" – "); strecken[k] = (strecken[k] || 0) + 1; }
+  });
+  const top = Object.values(orte).sort((a, b) => b.anzahl - a.anzahl);
+  const lang = f.reduce((a, b) => b.km > a.km ? b : a), kurz = f.reduce((a, b) => b.km < a.km ? b : a);
+  const hoch = Math.max(...f.map(x => x.max_ft)) * 0.3048;
+  const fakt = s => el("li", s, $("facts"));
+  fakt("🚀 Marathon-Trip! " + stadt(lang.von) + " → " + stadt(lang.nach) + ", " + n(lang.km) + " km am " + datum(lang.start) + ".");
+  fakt("🐇 Kurz mal eben: " + stadt(kurz.von) + " → " + stadt(kurz.nach) + ", " + n(kurz.km) + " km.");
+  if (top[0]) fakt("❤️ Große Liebe: " + top[0].name + " mit " + top[0].anzahl + " Starts und Landungen.");
+  const s = Object.entries(strecken).sort((a, b) => b[1] - a[1])[0];
+  if (s && s[1] > 1) fakt("🔁 Immer wieder: " + s[0] + " (" + s[1] + " Flüge).");
+  fakt("🏔️ Hoch hinaus: " + n(hoch) + " m, etwa " + n(hoch / 8849, 1) + "-mal der Mount Everest.");
+  fakt("🌍 Schon " + n(km / 40075 * 100) + " % einmal um die ganze Erde!");
+  fakt("🛂 Besuchte Länder (laut erkannten Flughäfen): " + new Set(top.map(o => o.land)).size + ".");
+
+  top.slice(0, 8).forEach(o => {
+    const d = el("div", "", $("ziele")); d.className = "bar";
+    el("span", o.stadt + " (" + o.code + ")", d); const w = el("span", "", d);
+    el("i", "", w).style.width = o.anzahl / top[0].anzahl * 100 + "%"; el("span", o.anzahl + " ×", d);
+  });
+  f.slice().reverse().forEach(x => {
+    const tr = el("tr", "", $("liste"));
+    [datum(x.start), uhr(x.start), stadt(x.von), stadt(x.nach), Math.floor(x.minuten / 60) + ":" + String(x.minuten % 60).padStart(2, "0") + " h", n(x.km), n(x.co2_kg / 1000, 1) + " t"].forEach(v => el("td", v, tr));
+  });
+
+  zeichneKarte(f);
+}
+function zeichneKarte(f) {
+  if (!window.LAENDER) { $("map").textContent = "Kartendatei karte.js fehlt."; return; }
+  const NS = "http://www.w3.org/2000/svg", W = 900, H = 640;
+  const X = lon => lon * 100 * Math.cos(50 * Math.PI / 180), Y = lat => -lat * 100;
+  const weg = pts => "M" + pts.map(p => X(p[0]).toFixed(0) + " " + Y(p[1]).toFixed(0)).join("L");
+  const neu = (tag, attr, parent) => { const e = document.createElementNS(NS, tag); for (const k in attr) e.setAttribute(k, attr[k]); parent.appendChild(e); return e; };
+  const svg = neu("svg", {role:"img", "aria-label":"Karte der Flugrouten"}, $("map"));
+  window.LAENDER.forEach(r => neu("path", {d:weg(r) + "Z", fill:"#fff1a8", stroke:"#15101f", "stroke-width":.7, "vector-effect":"non-scaling-stroke"}, svg));
+  const farben = ["#ff1f7a","#1746ff","#ff6a00","#00a35c","#8a2be2","#e00000"];
+  f.forEach((x, i) => {
+    const d = weg(x.route.map(p => [p[1], p[0]])), c = farben[i % farben.length];
+    const linie = neu("path", {d, fill:"none", stroke:c, "stroke-width":3.5, "stroke-linecap":"round", "vector-effect":"non-scaling-stroke"}, svg);
+    const treffer = neu("path", {d, fill:"none", stroke:"transparent", "stroke-width":16, "vector-effect":"non-scaling-stroke", "data-i":i}, svg);
+    treffer.linie = linie;
+  });
+  const punkte = {};
+  f.forEach(x => { if (x.von) punkte[x.von.code] = [x.von, x.route[0]]; if (x.nach) punkte[x.nach.code] = [x.nach, x.route[x.route.length - 1]]; });
+  const marken = Object.values(punkte).map(([o, p]) => {
+    const c = neu("circle", {cx:X(p[1]), cy:Y(p[0]), fill:"#ffe100", stroke:"#15101f", "stroke-width":2, "vector-effect":"non-scaling-stroke"}, svg);
+    const s = neu("text", {x:X(p[1]), y:Y(p[0]), "font-weight":800, fill:"#15101f", stroke:"#fff", "paint-order":"stroke"}, svg);
+    s.textContent = o.stadt.replace(/ [(/].*/, ""); return [c, s];
+  });
+  const xs = f.flatMap(x => x.route.map(p => X(p[1]))), ys = f.flatMap(x => x.route.map(p => Y(p[0])));
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const breite = Math.max(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * W / H) * 1.25;
+  let v;
+  const male = () => {
+    svg.setAttribute("viewBox", [v.x, v.y, v.w, v.w * H / W].join(" "));
+    const e = v.w / (svg.clientWidth || W);
+    marken.forEach(([c, s]) => { c.setAttribute("r", 6 * e); s.setAttribute("font-size", 14 * e); s.setAttribute("stroke-width", 4 * e); s.setAttribute("dx", 9 * e); s.setAttribute("dy", 5 * e); });
+  };
+  const start = () => { v = {x:mx - breite / 2, y:my - breite * H / W / 2, w:breite}; male(); };
+  const zoom = k => { const h = v.w * H / W; v.x += v.w * (1 - k) / 2; v.y += h * (1 - k) / 2; v.w *= k; male(); };
+  const leiste = document.createElement("div"); leiste.className = "zoom"; $("map").appendChild(leiste);
+  [["+", () => zoom(.7)], ["−", () => zoom(1 / .7)], ["⟲", start]].forEach(([t, a]) => el("button", t, leiste).onclick = a);
+  let zug = null;
+  svg.onpointerdown = e => { zug = {x:e.clientX, y:e.clientY, vx:v.x, vy:v.y, i:e.target.dataset.i, el:e.target}; svg.setPointerCapture(e.pointerId); };
+  svg.onpointermove = e => { if (!zug) return; const k = v.w / svg.clientWidth; v.x = zug.vx - (e.clientX - zug.x) * k; v.y = zug.vy - (e.clientY - zug.y) * k; male(); };
+  svg.onpointercancel = () => zug = null;
+  svg.onpointerup = e => {
+    if (zug && zug.i !== undefined && Math.hypot(e.clientX - zug.x, e.clientY - zug.y) < 8) {
+      const x = f[zug.i];
+      svg.querySelectorAll("path[stroke-width='7']").forEach(p => p.setAttribute("stroke-width", 3.5));
+      zug.el.linie.setAttribute("stroke-width", 7);
+      $("info").textContent = "✈️ " + datum(x.start) + ": " + stadt(x.von) + " → " + stadt(x.nach) + " · " + n(x.km) + " km · " + n(x.co2_kg / 1000, 1) + " t CO₂";
+    }
+    zug = null;
+  };
+  start(); addEventListener("resize", male);
+}
+if (window.DATEN) zeige(window.DATEN);
+else fetch("fluege.json", {cache:"no-store"}).then(r => r.json()).then(zeige)
+  .catch(() => $("zeitraum").textContent = "Daten konnten nicht geladen werden.");
+</script>
+</body>
+</html>
